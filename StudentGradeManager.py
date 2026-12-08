@@ -3,12 +3,13 @@ existing_students = []
 
 # Function to identify and display the grade
 def identify_grade(name, marks):
+
     # Check if the student name is already in the list
     if name in existing_students:
         print("Student data already exist.")
     
     # Check if marks are outside the 0 to 100 range
-    elif marks < 0 or marks > 100:
+    elif marks < 0 or marks > 99:
         print("Invalid marks! Please enter marks between 0 and 100.")
     
     # Identify grade based on the logic

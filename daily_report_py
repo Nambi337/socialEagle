@@ -1,0 +1,225 @@
+# import pyautogui
+# import time
+# import pyscreeze
+# import subprocess
+
+# from datetime import datetime
+# from pathlib import Path
+
+# from openpyxl import Workbook, load_workbook
+# import pyautogui
+# import pyperclip
+
+
+# EXCEL_FILE = Path("weather_log.xlsx")
+# pyautogui.falsesafe = False  # Disable the fail-safe feature to prevent exceptions when moving the mouse to a corner
+# pyautogui.PAUSE = 0.5  # Set a pause of 0.5 seconds between PyAutoGUI actions
+
+# print("Chrome Browser Window:", pyautogui.getWindowsWithTitle("Google Chrome"))  # Print the list of windows with the title "Google Chrome"
+# time.sleep(1)  # Wait for 5 seconds
+
+# pyautogui.hotkey('win', 'r')
+# time.sleep(1)
+# pyautogui.write("chrome")  # Type "chrome" in the Run dialog
+# time.sleep(1)
+# pyautogui.press('enter')  # Press Enter to open Google Chrome
+# time.sleep(1)  # Wait for 5 seconds
+
+# print("chrome step 2")
+
+# chrome_path = r"C:\Program Files\Google\Chrome\Application\chrome.exe"  # Path to the Google Chrome executable
+
+# # Replace "Profile 1" with the folder name shown under Profile Path at chrome://version
+# subprocess.Popen([chrome_path, "--profile-directory=Profile 2"])
+
+# time.sleep(1)  # Wait for 5 seconds
+
+# print("chrome step 3")
+# pyautogui.hotkey('ctrl', 'l')  # Open the address bar in Google Chrome
+# time.sleep(1)
+
+# print("chrome step 4")
+# pyautogui.write("https://www.accuweather.com/en/in/thane/204847/weather-forecast/204847")  # Type the URL "https://www.google.com" in the address bar
+# time.sleep(1)
+
+# print("chrome step 5")
+# pyautogui.press('enter')  # Press Enter to navigate to the URL
+# print("copy website text")
+
+# pyautogui.hotkey('ctrl', 'a', interval=0.1)  # Select all text on the webpage
+# time.sleep(1)
+# pyautogui.hotkey('ctrl', 'c', interval=0.1)  # Copy the selected text to the clipboard
+# time.sleep(1)
+# print("copy website text data in excel file ")
+# subprocess.Popen("start excel", shell=True)
+# time.sleep(1)
+# # 2. Format today's date (e.g., "2026-12-10" or "10/12/2026")
+# today = datetime.now().strftime("%Y-%m-%d")
+
+# pyautogui.write(today, interval=0.1)  # Type "notepad" in the Run dialog
+# time.sleep(1)
+# pyautogui.hotkey('ctrl', 'v', interval=0.1  )  # Paste the copied text (for demonstration purposes)
+# time.sleep(1)
+
+
+# def copy_weather_from_browser(wait_seconds: int = 3) -> str:
+#     """Switches to the browser, selects text/page, and copies it to clipboard."""
+#     print(f"Switch to your weather webpage in {wait_seconds} seconds...")
+#     time.sleep(wait_seconds)
+
+#     # Clear clipboard before copying so we don't accidentally reuse old text
+#     pyperclip.copy("")
+
+#     # Select all text on the active page and copy it
+#     pyautogui.hotkey("ctrl", "a")
+#     time.sleep(0.3)
+#     pyautogui.hotkey("ctrl", "c")
+#     time.sleep(0.5)
+
+#     # Click once to deselect text cleanly
+#     pyautogui.click()
+
+#     copied_text = pyperclip.paste().strip()
+#     return copied_text
+
+
+# def extract_weather_summary(raw_text: str) -> str:
+#     """Optional: pulls lines mentioning temperature or weather keywords."""
+#     if not raw_text:
+#         return "No text copied from webpage"
+
+#     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+#     keywords = ("°", "c", "f", "weather", "humidity", "wind", "rain", "clear", "cloud")
+
+#     matched = [
+#         line for line in lines if any(k in line.lower() for k in keywords)
+#     ]
+#     # Keep up to the first 5 relevant lines so the Excel cell stays readable
+#     return " | ".join(matched[:5]) if matched else " ".join(lines[:3])
+
+
+# def append_to_excel(date_str: str, time_str: str, weather_data: str, comment: str) -> None:
+#     """Creates weather_log.xlsx if missing, then appends a new row."""
+#     if EXCEL_FILE.exists():
+#         wb = load_workbook(EXCEL_FILE)
+#         ws = wb.active
+#     else:
+#         wb = Workbook()
+#         ws = wb.active
+#         ws.title = "Weather Log"
+#         ws.append(["Date", "Time", "Weather Data", "Comments"])
+
+#     ws.append([date_str, time_str, weather_data, comment])
+#     wb.save(EXCEL_FILE)
+
+
+# def main() -> None:
+#     user_comment = input("Enter your comment for this weather entry: ").strip()
+
+#     raw_page_text = copy_weather_from_browser(wait_seconds=3)
+#     weather_summary = extract_weather_summary(raw_page_text)
+
+#     now = datetime.now()
+#     date_str = now.strftime("%Y-%m-%d")
+#     time_str = now.strftime("%H:%M:%S")
+
+#     append_to_excel(date_str, time_str, weather_summary, user_comment)
+#     print(f"Saved to {EXCEL_FILE.resolve()} -> [{date_str} {time_str}] {weather_summary} | Comment: {user_comment}")
+
+# # CRITICAL: Actually run main()
+# if __name__ == "__main__":
+#     main() 
+
+import subprocess
+import time
+from datetime import datetime
+from pathlib import Path
+
+import pyautogui
+import pyperclip
+from openpyxl import Workbook, load_workbook
+
+EXCEL_FILE = Path("weather_log.xlsx")
+URL = "https://www.accuweather.com/en/in/thane/204847/weather-forecast/204847"
+
+pyautogui.FAILSAFE = False
+pyautogui.PAUSE = 0.5
+
+
+def open_and_copy_weather(wait_load: int = 5) -> str:
+    """Opens AccuWeather in Chrome Profile 1, waits for load, and copies page text."""
+    chrome_path = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    subprocess.Popen([chrome_path, "--profile-directory=Profile 1", URL])
+
+    # Wait for Chrome and the AccuWeather page to fully load
+    time.sleep(wait_load)
+
+    # Clear clipboard so we don't reuse stale data
+    pyperclip.copy("")
+
+    # Click in the middle of the page to ensure webpage focus (not address bar)
+    screen_w, screen_h = pyautogui.size()
+    pyautogui.click(screen_w // 2, screen_h // 2)
+    time.sleep(0.3)
+
+    # Select all and copy
+    pyautogui.hotkey("ctrl", "a")
+    time.sleep(0.5)
+    pyautogui.hotkey("ctrl", "c")
+    time.sleep(0.5)
+
+    return pyperclip.paste().strip()
+
+
+def extract_weather_summary(raw_text: str) -> str:
+    """Pulls lines mentioning temperature or weather keywords."""
+    if not raw_text:
+        return "No text copied from webpage"
+
+    lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+    keywords = ("°", "realfeel", "weather", "humidity", "wind", "rain", "clear", "cloud", "hazy")
+
+    matched = [
+        line for line in lines if any(k in line.lower() for k in keywords)
+    ]
+    return " | ".join(matched[:5]) if matched else " ".join(lines[:3])
+
+
+def append_to_excel(date_str: str, time_str: str, weather_data: str, comment: str) -> None:
+    """Creates weather_log.xlsx if missing, then appends a new row."""
+    if EXCEL_FILE.exists():
+        wb = load_workbook(EXCEL_FILE)
+        ws = wb.active
+    else:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Weather Log"
+        ws.append(["Date", "Time", "Weather Data", "Comments"])
+
+    ws.append([date_str, time_str, weather_data, comment])
+    wb.save(EXCEL_FILE)
+
+
+def main() -> None:
+    # 1. Ask for comment BEFORE switching windows to Chrome
+    user_comment = input("Enter your comment for this weather entry: ").strip()
+
+    # 2. Open URL in Chrome and copy text
+    raw_page_text = open_and_copy_weather(wait_load=5)
+    weather_summary = extract_weather_summary(raw_page_text)
+
+    # 3. Save directly to weather_log.xlsx
+    now = datetime.now()
+    date_str = now.strftime("%Y-%m-%d")
+    time_str = now.strftime("%H:%M:%S")
+
+    append_to_excel(date_str, time_str, weather_summary, user_comment)
+    print(f"Saved to {EXCEL_FILE.resolve()} -> [{date_str} {time_str}] {weather_summary} | Comment: {user_comment}")
+
+    # 4. Optional: Open the updated Excel file to view your result
+    subprocess.Popen(["start", "", str(EXCEL_FILE.resolve())], shell=True)
+
+
+# CRITICAL: Actually run main()
+if __name__ == "__main__":
+    main()

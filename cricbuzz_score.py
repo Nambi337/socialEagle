@@ -89,7 +89,9 @@ def get_latest_scorecard():
         page.goto(scorecard_url, wait_until="domcontentloaded")
 
         # 3. Wait for the "Batter" header text to appear (works across old & new Cricbuzz DOMs)
-        page.locator("text=Batter").first.wait_for(state="visible", timeout=15000)
+        #page.locator("text=Batter").first.wait_for(state="visible", timeout=150000)
+        page.locator("text=Batter").locator("visible=true").first.wait_for(state="visible", timeout=15000)
+        
 
         # 4. Extract clean text from the main scorecard container
         # Using inner_text() on the main body preserves visual row/column structure cleanly

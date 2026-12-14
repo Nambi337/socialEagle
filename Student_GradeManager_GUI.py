@@ -55,3 +55,4 @@ if st.session_state.student_records:
     if st.button("Clear All Records"):
         st.session_state.student_records = []
         st.rerun()
+        st.rerun()

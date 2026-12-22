@@ -1,0 +1,146 @@
+import requests
+import urllib3
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin
+import networkx as nx
+
+# Silence the SSL warning from verify=False
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+URL = "https://www.tn.gov.in/scheme_list.php?dep_id=Mg=="
+
+def scrape_tn_schemes(url):
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+    resp = requests.get(url, headers=headers, verify=False, timeout=20)
+    print(f"HTTP Status: {resp.status_code} | HTML Length: {len(resp.text)}")
+    print("header text"+resp.text)
+    soup = BeautifulSoup(resp.text, "html.parser")
+
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+
+    # Keep only links that look like scheme entries (skip menu/footer links)
+    skip_words = {"home", "disclaimer", "privacy", "terms", "faq", "accessibility", "text to speech", "bigger text", "small text", "line height", "highlight links", "text spacing", "cursor", "light-dark", "invert colors", "reset all settings"}
+
+    schemes = []
+    seen = set()
+
+    for a in soup.find_all("a", href=True):
+        title = a.get_text(" ", strip=True)
+        href = urljoin(url, a["href"])
+        title_lower = title.lower()
+
+        if len(title) > 10 and title_lower not in skip_words and title not in seen:
+            # Prefer links pointing to scheme detail pages if present
+            seen.add(title)
+            schemes.append({
+                "title": title,
+                "url": href,
+                "department": "Agriculture - Farmers Welfare Department"
+            })
+
+    if not schemes:
+        with open("debug_tn.html", "w", encoding="utf-8") as f:
+            f.write(resp.text)
+        print("Saved debug_tn.html so we can inspect the exact HTML.")
+
+    print(f"Scraped {len(schemes)} schemes")
+    return schemes
+
+
+def build_knowledge_graph(schemes):
+    """Build a NetworkX Knowledge Graph linking Departments -> Schemes -> Keywords."""
+    G = nx.Graph()
+
+    # Simple domain keywords to create rich graph connections
+    topic_keywords = {
+        "Seeds": ["seed", "seeds", "paddy", "maize", "pulses", "oilseeds", "millet"],
+        "Training & Skill": ["training", "skill", "demonstration", "visit"],
+        "Subsidy & Rebate": ["subsidy", "rebate", "reimbursement", "waiver", "exemption"],
+        "MSME & Industry": ["msme", "micro", "small", "enterprise", "industrial", "estate", "patent", "trade mark", "tender"],
+        "Loan & Finance": ["loan", "funding", "credit", "tiic", "uyegp", "guarantee"],
+        "Agriculture Inputs": ["rhizobium", "gypsum", "soil", "nutrient", "pest", "virus", "equipment", "pipes", "water"],
+    }
+
+    for s in schemes:
+        scheme_node = s["title"]
+        dept_node = s["department"]
+
+        G.add_node(scheme_node, type="Scheme", url=s["url"])
+        G.add_node(dept_node, type="Department")
+        G.add_edge(dept_node, scheme_node, relation="OFFERS")
+
+        title_lower = scheme_node.lower()
+        for topic, words in topic_keywords.items():
+            if any(w in title_lower for w in words):
+                G.add_node(topic, type="Category")
+                G.add_edge(scheme_node, topic, relation="BELONGS_TO")
+
+    print(f"Knowledge Graph built: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
+    return G
+
+
+def retrieve_from_graph(G, query, top_k=5):
+    """Retrieve matching schemes and connected topics from the Knowledge Graph."""
+    q_words = [w.lower() for w in query.split() if len(w) > 2]
+    scored = []
+
+    for node, data in G.nodes(data=True):
+        if data.get("type") != "Scheme":
+            continue
+
+        node_lower = node.lower()
+        score = sum(2 for w in q_words if w in node_lower)
+
+        # Also boost score if the query matches one of this scheme's Category neighbors
+        for neighbor in G.neighbors(node):
+            if G.nodes[neighbor].get("type") == "Category":
+                if any(w in neighbor.lower() for w in q_words):
+                    score += 1
+
+        if score > 0:
+            categories = [
+                n for n in G.neighbors(node)
+                if G.nodes[n].get("type") == "Category"
+            ]
+            scored.append((score, node, data.get("url", ""), categories))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return scored[:top_k]
+
+
+def run_chatbot(G):
+    print("\n--- TN Govt Schemes Knowledge Graph RAG Chatbot ---")
+    print("Ask about schemes (e.g., 'seed subsidy', 'MSME loan', 'farmer training'). Type 'exit' to quit.\n")
+
+    while True:
+        user_q = input("You: ").strip()
+        if user_q.lower() in {"exit", "quit"}:
+            break
+
+        matches = retrieve_from_graph(G, user_q)
+        if not matches:
+            print("Bot: No matching schemes found. Try keywords like 'seed', 'subsidy', 'training', 'MSME', or 'loan'.\n")
+            continue
+
+        print(f"\nBot: Found {len(matches)} relevant scheme(s) in the Knowledge Graph:")
+        for i, (score, title, link, cats) in enumerate(matches, 1):
+            cat_str = ", ".join(cats) if cats else "General"
+            print(f"  {i}. {title}")
+            print(f"     Categories: {cat_str} | Link: {link}")
+        print()
+
+
+if __name__ == "__main__":
+    schemes = scrape_tn_schemes(URL)
+    if schemes:
+        G = build_knowledge_graph(schemes)
+        run_chatbot(G)

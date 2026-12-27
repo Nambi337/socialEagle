@@ -1,0 +1,255 @@
+{
+  "name": "slack-recipe-bot",
+  "nodes": [
+    {
+      "parameters": {
+        "trigger": [
+          "message"
+        ],
+        "channelId": {
+          "__rl": true,
+          "value": "C0D09268VCN",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "127831a0-c004-4b8e-b73f-64a92ab45e93",
+      "name": "Slack Trigger",
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "webhookId": "f41d8f15-01a4-452e-908b-e4947e500744",
+      "credentials": {
+        "slackApi": {
+          "id": "oI4O1Z5kBSxutZOE",
+          "name": "Slack account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9217d49c-79be-4c48-ad55-a19dcf1f3cfb",
+              "leftValue": "={{ $json.bot_id ?? $json.event?.bot_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ebae9e33-f7b5-4c9b-a792-d2f537edc2b1",
+              "leftValue": "={{ $json.subtype ?? $json.event?.subtype }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "fd357bc3-8bf1-4ff3-9011-a8fd80177e29",
+              "leftValue": "={{ ($json.text ?? $json.event?.text ?? '').toString().trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d2710664-8dd0-4844-9491-9c4c080adb36",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2942102-ab4e-4d91-a6d7-8634dabd4c56",
+              "name": "=recipe",
+              "value": "={{ ($json.text ?? $json.event?.text ?? '').toString().trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "fd384c93-a538-4128-a737-a4a59d3305c0",
+              "name": "channel_id",
+              "value": "={{ $json.channel ?? $json.event?.channel ?? 'C0D09268VCN' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7564eeb5-cad4-4818-bd86-54b2f65c34b0",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=List all the products and ingredients needed to make {{ $json.recipe }}.\nReturn a clear bulleted list with approximate quantities.\nKeep it short and practical. If the recipe name is unclear,\nask the user to rephrase it.",
+        "batching": {}
+      },
+      "id": "e24b0cf9-b8d0-451a-82db-907b542c3eae",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        896,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6.1-terra"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "794db6bc-6c98-4bf6-9ac0-bb68711f9580",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        112
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0D09268VCN",
+          "mode": "id"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {}
+      },
+      "id": "fa879d3f-32d8-4057-8ccb-711a0cd8ee29",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1248,
+        -96
+      ],
+      "webhookId": "cce33e85-7448-4336-89c1-2107775468e2",
+      "credentials": {
+        "slackApi": {
+          "id": "oI4O1Z5kBSxutZOE",
+          "name": "Slack account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "478d0806-9187-4c2f-90f8-7cfa21a1939a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b2390c4c0356bef54f32ea0da81a289cca16a598aeaf2d92c0bc5e2ebda481e9"
+  },
+  "nodeGroups": [],
+  "id": "BtYAvir7TPG6tulq",
+  "tags": []
+}
